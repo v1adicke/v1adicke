@@ -1,34 +1,17 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/v1adicke/v1adicke/output/hero-dark.svg">
-    <img src="https://raw.githubusercontent.com/v1adicke/v1adicke/output/hero-light.svg" width="824" alt="v1adicke. Contribution calendar for the last 12 months.">
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/v1adicke/v1adicke/output/skills-dark.svg">
-    <img src="https://raw.githubusercontent.com/v1adicke/v1adicke/output/skills-light.svg" width="824" alt="Skills: Python, TypeScript, C#, SQL, pandas, NumPy, SciPy, scikit-learn, PyTorch, TensorFlow, Jupyter, Docker, Git, Linux, LaTeX, Figma, Telegram bots.">
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/v1adicke/v1adicke/output/activity-dark.svg">
-    <img src="https://raw.githubusercontent.com/v1adicke/v1adicke/output/activity-light.svg" width="410" alt="Activity in the last 12 months: contributions, active days and streaks.">
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/v1adicke/v1adicke/output/totals-dark.svg">
-    <img src="https://raw.githubusercontent.com/v1adicke/v1adicke/output/totals-light.svg" width="410" alt="All-time totals: commits, lines of code, pull requests, stars and repositories.">
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/v1adicke/v1adicke/output/languages-dark.svg">
-    <img src="https://raw.githubusercontent.com/v1adicke/v1adicke/output/languages-light.svg" width="410" alt="Languages by share of code.">
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/v1adicke/v1adicke/output/repos-dark.svg">
-    <img src="https://raw.githubusercontent.com/v1adicke/v1adicke/output/repos-light.svg" width="410" alt="Repositories with the most commits.">
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/v1adicke/v1adicke/output/hours-dark.svg">
-    <img src="https://raw.githubusercontent.com/v1adicke/v1adicke/output/hours-light.svg" width="410" alt="Commits by hour of the day.">
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/v1adicke/v1adicke/output/week-dark.svg">
-    <img src="https://raw.githubusercontent.com/v1adicke/v1adicke/output/week-light.svg" width="410" alt="Commits by day of the week.">
-  </picture>
+  <a href="https://github.com/v1adicke"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/v1adicke/v1adicke/output/hero-dark.svg"><img src="https://raw.githubusercontent.com/v1adicke/v1adicke/output/hero-light.svg" width="824" alt="v1adicke. Contribution calendar for the last 12 months."></picture></a>
+  <a href="https://github.com/v1adicke/FM27-Exporter"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/v1adicke/v1adicke/output/icon-fm27-exporter-dark.svg"><img src="https://raw.githubusercontent.com/v1adicke/v1adicke/output/icon-fm27-exporter-light.svg" width="160" alt="FM27-Exporter"></picture></a>
+  <a href="https://github.com/v1adicke/fm27-tahoe-skin"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/v1adicke/v1adicke/output/icon-fm27-tahoe-skin-dark.svg"><img src="https://raw.githubusercontent.com/v1adicke/v1adicke/output/icon-fm27-tahoe-skin-light.svg" width="160" alt="fm27-tahoe-skin"></picture></a>
+  <a href="https://github.com/v1adicke/zhivchik"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/v1adicke/v1adicke/output/icon-zhivchik-dark.svg"><img src="https://raw.githubusercontent.com/v1adicke/v1adicke/output/icon-zhivchik-light.svg" width="160" alt="zhivchik"></picture></a>
+  <a href="https://github.com/v1adicke/drehmal-ru"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/v1adicke/v1adicke/output/icon-drehmal-ru-dark.svg"><img src="https://raw.githubusercontent.com/v1adicke/v1adicke/output/icon-drehmal-ru-light.svg" width="160" alt="drehmal-ru"></picture></a>
+  <a href="https://t.me/v1adicke14"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/v1adicke/v1adicke/output/icon-telegram-dark.svg"><img src="https://raw.githubusercontent.com/v1adicke/v1adicke/output/icon-telegram-light.svg" width="160" alt="Telegram"></picture></a>
+  <a href="https://github.com/v1adicke"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/v1adicke/v1adicke/output/pet-dark.svg"><img src="https://raw.githubusercontent.com/v1adicke/v1adicke/output/pet-light.svg" width="824" alt="A pixel cat that eats my contributions."></picture></a>
+  <a href="https://github.com/v1adicke"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/v1adicke/v1adicke/output/skills-dark.svg"><img src="https://raw.githubusercontent.com/v1adicke/v1adicke/output/skills-light.svg" width="824" alt="Skills: Python, TypeScript, C#, SQL, pandas, NumPy, SciPy, scikit-learn, PyTorch, TensorFlow, Jupyter, Docker, Git, Linux, LaTeX, Figma, Telegram bots."></picture></a>
+  <a href="https://github.com/v1adicke"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/v1adicke/v1adicke/output/activity-dark.svg"><img src="https://raw.githubusercontent.com/v1adicke/v1adicke/output/activity-light.svg" width="410" alt="Activity in the last 12 months: contributions, active days and streaks."></picture></a>
+  <a href="https://github.com/v1adicke?tab=repositories"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/v1adicke/v1adicke/output/totals-dark.svg"><img src="https://raw.githubusercontent.com/v1adicke/v1adicke/output/totals-light.svg" width="410" alt="All-time totals: commits, lines of code, pull requests, stars and repositories."></picture></a>
+  <a href="https://github.com/v1adicke?tab=repositories"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/v1adicke/v1adicke/output/languages-dark.svg"><img src="https://raw.githubusercontent.com/v1adicke/v1adicke/output/languages-light.svg" width="410" alt="Languages by share of code."></picture></a>
+  <a href="https://github.com/v1adicke?tab=repositories"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/v1adicke/v1adicke/output/repos-dark.svg"><img src="https://raw.githubusercontent.com/v1adicke/v1adicke/output/repos-light.svg" width="410" alt="Repositories with the most commits."></picture></a>
+  <a href="https://github.com/v1adicke"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/v1adicke/v1adicke/output/hours-dark.svg"><img src="https://raw.githubusercontent.com/v1adicke/v1adicke/output/hours-light.svg" width="410" alt="Commits by hour of the day."></picture></a>
+  <a href="https://github.com/v1adicke"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/v1adicke/v1adicke/output/week-dark.svg"><img src="https://raw.githubusercontent.com/v1adicke/v1adicke/output/week-light.svg" width="410" alt="Commits by day of the week."></picture></a>
+  <a href="https://github.com/v1adicke"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/v1adicke/v1adicke/output/city-dark.svg"><img src="https://raw.githubusercontent.com/v1adicke/v1adicke/output/city-light.svg" width="824" alt="A skyline with one building per week of the last 12 months."></picture></a>
 </p>

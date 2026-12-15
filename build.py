@@ -10,9 +10,10 @@ Standard library only.
 
 import json
 import os
+import random
 import sys
 import urllib.request
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from html import escape
 from pathlib import Path
 
@@ -26,6 +27,14 @@ SKILLS = [
     ["pandas", "NumPy", "SciPy", "scikit-learn", "PyTorch", "TensorFlow", "Jupyter"],
     ["Docker", "Git", "Linux", "LaTeX", "Figma", "Telegram bots"],
 ]
+
+# Shortcuts drawn as desktop icons: label and picture. README.md links each one, so keep the two in step.
+DESKTOP = [("FM27-Exporter", "folder"), ("fm27-tahoe-skin", "folder"), ("zhivchik", "folder"),
+           ("drehmal-ru", "folder"), ("telegram", "plane")]
+
+# What falls in the header, by month. Nothing falls in summer.
+SEASONS = {12: "winter", 1: "winter", 2: "winter", 3: "spring", 4: "spring", 5: "spring",
+           9: "autumn", 10: "autumn", 11: "autumn"}
 
 # Notebooks are mostly cell output, so they count at a fraction of their size.
 LANGUAGE_WEIGHT = {"Jupyter Notebook": 0.05}
@@ -43,6 +52,9 @@ THEMES = {
         "chip_ink": "#2A1B30",
         "series": ["#FFB3D1", "#CDB4FF", "#B5EAD7", "#FFE5A5", "#A8D8FF", "#FFC8A2", "#E3B8F5", "#C9D7A8"],
         "heat": ["#2A2231", "#5E3550", "#9C4F7C", "#D977A8", "#FFB3D1"],
+        "winter": "#FFFFFF", "spring": "#FFB3D1", "autumn": "#FFC8A2",
+        "sky": ["#211A2A", "#281F33"], "orb": "#FFE5A5", "towers": ["#3D2F4C", "#4A3859", "#352942"],
+        "pane": "#261E30", "glow": "#FFE5A5",
     },
     "light": {
         "card": "#FFFAFC", "line": "#E88FB5", "shadow": "#F6CBDD", "bar": "#FFC2DC", "bar_ink": "#3B2242",
@@ -50,6 +62,9 @@ THEMES = {
         "chip_ink": "#2A1B30",
         "series": ["#FFB3D1", "#CDB4FF", "#A5E3CB", "#FFDF8F", "#A8D8FF", "#FFC8A2", "#E3B8F5", "#C9D7A8"],
         "heat": ["#F6E6EE", "#FFD3E5", "#FFA9CC", "#F27DB0", "#C94F8A"],
+        "winter": "#9CCBF5", "spring": "#F27DB0", "autumn": "#F0A36B",
+        "sky": ["#FFF0F5", "#FFE3EE"], "orb": "#FFDF8F", "towers": ["#C9A0C8", "#B98DBB", "#D5B0D2"],
+        "pane": "#A47CA6", "glow": "#FFF4BF",
     },
 }
 
@@ -74,6 +89,193 @@ SPARKLE = ["...#...", "...#...", "..###..", "#######", "..###..", "...#...", "..
 TWINKLE = ["..#..", "..#..", "#####", "..#..", "..#.."]
 MOON = ["..###..", ".###...", "###....", "###....", "###...#", ".#####.", "..###.."]
 SUN = ["#..#..#", ".......", "..###..", "#.###.#", "..###..", ".......", "#..#..#"]
+
+# Sprites of several colours: # is the main one, the letters are details.
+CAT_WALK_A = [
+    "..............#......#..",
+    ".............###....###.",
+    ".............####..####.",
+    "##..........###########.",
+    ".##.........############",
+    "..#.........###o####o###",
+    "..#.........###o####o###",
+    "..##........##p##nn##p##",
+    "...####################.",
+    "...################.....",
+    "...################.....",
+    "...################.....",
+    "...##.##......##.##.....",
+    "...##.##......##.##.....",
+    "...##.##......##.##.....",
+    "..###.###....###.###....",
+]
+CAT_WALK_B = [
+    "........................",
+    "..............#......#..",
+    ".............###....###.",
+    ".##..........####..####.",
+    "#.#.........###########.",
+    "..#.........############",
+    "..#.........###o####o###",
+    "..##........###o####o###",
+    "...##.......##p##nn##p##",
+    "...####################.",
+    "...################.....",
+    "...################.....",
+    "....##.##....##.##......",
+    "....##.##....##.##......",
+    "....##..##..##...##.....",
+    "...###..###.###..###....",
+]
+CAT_SIT = [
+    "..#.......#.....",
+    ".###.....###....",
+    ".####...####....",
+    ".###########....",
+    ".###########....",
+    ".##o#####o##....",
+    ".##o#####o##....",
+    ".#p###n###p#....",
+    ".###########....",
+    "..#########.....",
+    "..#########..##.",
+    ".###########..##",
+    ".###########..##",
+    ".###########.##.",
+    ".#############..",
+    ".###.#####.###..",
+]
+CAT_SLEEP = [
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "...#.....#..............",
+    "..###...###.............",
+    "..#########.............",
+    "..#########.########....",
+    ".###kk#kk############...",
+    ".#####n###############..",
+    ".######################.",
+    ".######################.",
+    "..####################..",
+]
+BOWL_FULL = [
+    "...pppppp...",
+    "..pppppppp..",
+    "############",
+    ".##########.",
+    ".##########.",
+    "..########..",
+]
+BOWL_EMPTY = [
+    "............",
+    "............",
+    "############",
+    ".##########.",
+    ".##########.",
+    "..########..",
+]
+FOLDER = [
+    "..#######...............",
+    ".#########..............",
+    "######################..",
+    "#wwwwwwwwwwwwwwwwwwwwww#",
+    "#wwwwwwwwwwwwwwwwwwwwww#",
+    "########################",
+    "########################",
+    "########################",
+    "########################",
+    "########################",
+    "########################",
+    "########################",
+    "########################",
+    "########################",
+    "########################",
+    "########################",
+    "kkkkkkkkkkkkkkkkkkkkkkkk",
+    ".kkkkkkkkkkkkkkkkkkkkkk.",
+]
+PLANE = [
+    "....................##",
+    "..................####",
+    "...............######.",
+    "............#########.",
+    ".........####www#####.",
+    "......####wwww.#####..",
+    "...####wwwww..######..",
+    "####wwwwww...#######..",
+    ".#####ww....#######...",
+    "....####...########...",
+    "......##..########....",
+    "......##.kk#######....",
+    "......##kkkk#####.....",
+    "......#kkk..#####.....",
+    "......kk.....###......",
+    ".............###......",
+    "..............#.......",
+]
+MOON_BIG = [
+    "....#####...",
+    "..#####.....",
+    ".####.......",
+    ".###........",
+    "####........",
+    "####........",
+    "####........",
+    "#####.....#.",
+    ".#####...##.",
+    ".#########..",
+    "..#######...",
+    "....####....",
+]
+TREE = [
+    "..##..",
+    ".####.",
+    "######",
+    "######",
+    ".####.",
+    "..kk..",
+    "..kk..",
+]
+FLAG = [
+    "k####",
+    "k####",
+    "k####",
+    "k....",
+    "k....",
+    "k....",
+]
+SNOWFLAKE = [
+    ".#.",
+    "###",
+    ".#.",
+]
+PETAL = [
+    ".##",
+    "###",
+    "##.",
+]
+LEAF = [
+    "..##",
+    ".###",
+    "###.",
+    "#...",
+]
+YARN = [
+    "..###..",
+    ".#####.",
+    "##k####",
+    "#k##k##",
+    "###k###",
+    ".#####.",
+    "..###..",
+]
+FALLING = {"winter": SNOWFLAKE, "spring": PETAL, "autumn": LEAF}
+STILL = "@media (prefers-reduced-motion:reduce){*{animation:none!important}}"
 
 PROFILE_QUERY = """
 query($login: String!, $pulls: String!) {
@@ -199,6 +401,8 @@ def collect(user, commits, private):
         "total": calendar["totalContributions"],
         "last_30": sum(counts[-30:]),
         "last_7": sum(counts[-7:]),
+        "fed": [bool(count) for count in counts[-7:]],
+        "days_since": next((index for index, count in enumerate(reversed(counts)) if count), None),
         "days": len(counts),
         "active_days": sum(1 for count in counts if count),
         "current_streak": current,
@@ -236,15 +440,15 @@ def share(part, whole):
     return f"{percent:.0f}%" if percent >= 10 or percent == 0 else f"{percent:.1f}%"
 
 
-def runs(rows):
-    """Turns a bitmap, a list of strings with # for a lit pixel, into SVG path data."""
+def runs(rows, char="#"):
+    """Turns the pixels of a bitmap, a list of strings, that hold this character into SVG path data."""
     path = []
     for y, row in enumerate(rows):
         x = 0
         while x < len(row):
-            if row[x] == "#":
+            if row[x] == char:
                 start = x
-                while x < len(row) and row[x] == "#":
+                while x < len(row) and row[x] == char:
                     x += 1
                 path.append(f"M{start} {y}h{x - start}v1h-{x - start}z")
             else:
@@ -273,6 +477,31 @@ def text_width(string, bold=False):
     return sum(len(glyph(char, bold)[0]) + 1 for char in string) - 1
 
 
+def mirrored(rows):
+    return [row[::-1] for row in rows]
+
+
+def disc(radius):
+    """A filled circle as a bitmap."""
+    return ["".join("#" if (x - radius + 0.5) ** 2 + (y - radius + 0.5) ** 2 <= radius ** 2 else "."
+                    for x in range(radius * 2)) for y in range(radius * 2)]
+
+
+def mix(colour, other, amount):
+    """Blends two #RRGGBB colours."""
+    first, second = ([int(value[index:index + 2], 16) for index in (1, 3, 5)] for value in (colour, other))
+    return "#" + "".join(f"{round(a + (b - a) * amount):02X}" for a, b in zip(first, second))
+
+
+def wrap(label, limit):
+    """Splits a label that is too wide into two lines, after a hyphen, an underscore or a space."""
+    breaks = [index + 1 for index, char in enumerate(label[:-1]) if char in "-_ " and index]
+    if text_width(label) * 2 <= limit or not breaks:
+        return [label]
+    best = min(breaks, key=lambda index: max(text_width(label[:index]), text_width(label[index:])))
+    return [label[:best].strip(), label[best:]]
+
+
 def stepped(x, y, width, height, step=2):
     """A rectangle with one pixel cut out of each corner."""
     return (
@@ -285,7 +514,13 @@ class Canvas:
     def __init__(self, theme, width, height, title):
         self.t = THEMES[theme]
         self.width, self.height, self.title = width, height, title
-        self.body, self.glyphs, self.style = [], {}, ""
+        self.body, self.glyphs, self.defs, self.style = [], {}, [], ""
+
+    def begin(self, attributes=""):
+        self.body.append(f"<g{attributes}>")
+
+    def end(self):
+        self.body.append("</g>")
 
     def rect(self, x, y, width, height, fill, extra=""):
         self.body.append(f'<rect x="{x}" y="{y}" width="{width}" height="{height}" fill="{fill}"{extra}/>')
@@ -297,6 +532,12 @@ class Canvas:
         self.body.append(
             f'<path transform="translate({x} {y}) scale({scale})" d="{runs(rows)}" fill="{fill}"{extra}/>'
         )
+
+    def sprite(self, rows, x, y, scale, palette, extra=""):
+        """A bitmap of several colours: the palette maps each character to a fill."""
+        paths = "".join(f'<path d="{runs(rows, char)}" fill="{fill}"/>' for char, fill in palette.items()
+                        if any(char in row for row in rows))
+        self.body.append(f'<g transform="translate({x} {y}) scale({scale})"{extra}>{paths}</g>')
 
     def text(self, string, x, y, fill, scale=2, bold=False, anchor="start"):
         width = text_width(string, bold) * scale
@@ -316,6 +557,7 @@ class Canvas:
 
     def render(self):
         defs = "".join(f'<path id="{name}" d="{data}"/>' for name, data in sorted(self.glyphs.items()))
+        defs += "".join(self.defs)
         style = f"<style>{self.style}</style>\n" if self.style else ""
         return (
             f'<svg xmlns="http://www.w3.org/2000/svg" width="{self.width}" height="{self.height}" '
@@ -342,32 +584,91 @@ def window(theme, width, height, name, title):
     return canvas
 
 
-def hero(theme, stats):
+def falling(canvas, season, width, height):
+    """Snow, petals or leaves drifting down inside a window. Without motion they hang where they are."""
+    rows, colour = FALLING[season], canvas.t[season]
+    drop = height - 28
+    canvas.defs.append(f'<clipPath id="inside"><rect x="2" y="28" width="{width - 8}" height="{height - 34}"/></clipPath>')
+    canvas.style += (
+        f".fall{{animation:fall linear infinite}}@keyframes fall{{from{{transform:translateY(0)}}to{{transform:translateY({drop}px)}}}}"
+        ".sway{animation:sway 2.8s ease-in-out infinite alternate}"
+        "@keyframes sway{from{transform:translateX(-5px)}to{transform:translateX(5px)}}"
+    )
+    rng = random.Random(7)  # seeded, so that a rebuild does not reshuffle the picture
+    canvas.begin(' clip-path="url(#inside)"')
+    for _ in range(30 if season == "winter" else 18):
+        x = 10 + 2 * int(rng.random() * (width - 40) / 2)
+        duration = 8 + rng.random() * 8
+        canvas.begin(f' class="fall" transform="translate(0 {int(rng.random() * drop)})" '
+                     f'style="animation-duration:{duration:.1f}s;animation-delay:-{rng.random() * duration:.1f}s"')
+        canvas.begin(f' class="sway" style="animation-delay:-{rng.random() * 2.8:.1f}s"')
+        small = season == "winter" and rng.random() < 0.4
+        canvas.bitmap(["#"] if small else rows, x, 14, 2, colour)
+        canvas.end()
+        canvas.end()
+    canvas.end()
+
+
+def hero(theme, stats, season=None):
     t = THEMES[theme]
     weeks = stats["weeks"]
     total = f"{stats['total']:,}"
     canvas = window(theme, 824, 336, f"{LOGIN}.exe", f"{LOGIN}. {TAGLINE}. {total} contributions in the last 12 months.")
-    canvas.style = (
-        ".blink{animation:blink 1.1s steps(1) infinite}@keyframes blink{50%{opacity:0}}"
-        ".twinkle{animation:twinkle 2.4s steps(1) infinite}@keyframes twinkle{60%{opacity:.25}}"
-        "@media (prefers-reduced-motion:reduce){.blink,.twinkle{animation:none}}"
-    )
 
-    # The name, with a hard shadow and a blinking cursor.
-    canvas.text(LOGIN, 44, 52, t["deep"], scale=8, bold=True)
-    end = 40 + canvas.text(LOGIN, 40, 48, t["accent"], scale=8, bold=True)
+    # The window types itself in on load: the name letter by letter, then everything else.
+    start, beat = 0.3, 0.11
+    typed = start + beat * (len(LOGIN) - 1)
+
+    # A part stays hidden until its moment. Its animation is already running when the picture loads and
+    # ends at that moment: inside an image, browsers skip a short animation that starts late.
+    def at(moment):
+        return f' class="pop" style="animation-delay:{moment - 4:.2f}s"'
+
+    x, stops = 40, []
+    for index, char in enumerate(LOGIN):
+        rows = glyph(char, True)
+        canvas.begin(at(start + beat * index))
+        canvas.bitmap(rows, x + 4, 52, 8, t["deep"])
+        canvas.bitmap(rows, x, 48, 8, t["accent"])
+        if season == "winter":  # snow lies on top of every letter
+            for column in range(len(rows[0])):
+                top = next((row for row in range(7) if rows[row][column] == "#"), None)
+                if top is not None:
+                    canvas.rect(x + column * 8, 44 + top * 8, 8, 6, t["winter"])
+        canvas.end()
+        x += (len(rows[0]) + 1) * 8
+        stops.append(x)
+    end = x - 8
+
+    # The cursor follows the typing, then stays at the end and blinks.
+    frames = [(0, 40 - end - 12)] + [(100 * (start + beat * index) / typed, stop - end - 8)
+                                     for index, stop in enumerate(stops)]
+    keyframes = "".join(f"{moment:.1f}%{{transform:translateX({offset}px)}}" for moment, offset in frames)
+    canvas.style = (
+        ".pop{animation:pop 4s steps(1) both}@keyframes pop{from{opacity:0}to{opacity:1}}"
+        f".type{{animation:type {typed:.2f}s steps(1) both}}@keyframes type{{{keyframes}}}"
+        f".blink{{animation:blink 1.1s steps(1) {typed:.2f}s infinite}}@keyframes blink{{50%{{opacity:0}}}}"
+        ".twinkle{animation:twinkle 2.4s steps(1) infinite}@keyframes twinkle{60%{opacity:.25}}"
+    )
+    canvas.begin(' class="type"')
     canvas.rect(end + 12, 96, 40, 8, t["ink"], ' class="blink"')
+    canvas.end()
+
+    canvas.begin(at(typed + 0.1))
     canvas.text(TAGLINE, 40, 122, t["muted"])
     for rows, x, y, scale, colour, delay in [
         (SPARKLE, end + 30, 40, 2, t["series"][3], 0), (TWINKLE, end + 72, 72, 2, t["series"][1], 0.8),
         (TWINKLE, end + 4, 34, 2, t["series"][2], 1.6),
     ]:
-        canvas.bitmap(rows, x, y, scale, colour, f' class="twinkle" style="animation-delay:{delay}s"')
+        canvas.bitmap(rows, x, y, scale, colour, f' class="twinkle" style="animation-delay:-{delay}s"')
+    canvas.end()
 
+    canvas.begin(at(typed + 0.25))
     canvas.text(total, 780, 46, t["ink"], scale=6, bold=True, anchor="end")
     canvas.text("contributions in the", 780, 98, t["muted"], anchor="end")
     canvas.text("last 12 months: commits,", 780, 118, t["muted"], anchor="end")
     canvas.text("pull requests and issues", 780, 138, t["muted"], anchor="end")
+    canvas.end()
 
     # The contribution calendar, one column per week, with the month under which each one starts.
     left = (820 - (len(weeks) * 14 - 2)) // 2
@@ -375,6 +676,7 @@ def hero(theme, stats):
     levels = ["NONE", "FIRST_QUARTILE", "SECOND_QUARTILE", "THIRD_QUARTILE", "FOURTH_QUARTILE"]
     month = None
     for index, week in enumerate(weeks):
+        canvas.begin(at(typed + 0.4 + index * 0.012))
         first = datetime.fromisoformat(week["contributionDays"][0]["date"])
         if first.month != month and index < len(weeks) - 2:
             if month is not None or first.day <= 7:
@@ -384,13 +686,172 @@ def hero(theme, stats):
             row = (datetime.fromisoformat(day["date"]).weekday() + 1) % 7  # Sunday on top, as on GitHub
             colour = t["heat"][levels.index(day["contributionLevel"])]
             canvas.rect(left + index * 14, 192 + row * 14, 12, 12, colour)
+        canvas.end()
 
+    canvas.begin(at(typed + 0.5 + len(weeks) * 0.012))
     canvas.text("One square is one day", left, 302, t["muted"])
     x = right - canvas.text("more", right, 302, t["muted"], anchor="end") - 8
     for colour in reversed(t["heat"]):
         x -= 14
         canvas.rect(x + 2, 303, 12, 12, colour)
     canvas.text("less", x - 6, 302, t["muted"], anchor="end")
+    canvas.end()
+
+    if season in FALLING:
+        falling(canvas, season, 824, 336)
+    canvas.style += STILL
+    return canvas.render()
+
+
+def icon(theme, label, picture, index):
+    """A desktop shortcut. It sits on the page itself, without a window around it."""
+    t = THEMES[theme]
+    canvas = Canvas(theme, 160, 100, label)
+    colour = t["series"][index % len(t["series"])]
+    rows = FOLDER if picture == "folder" else PLANE
+    canvas.sprite(rows, (160 - len(rows[0]) * 3) // 2, 4, 3,
+                  {"#": colour, "w": mix(colour, "#FFFFFF", 0.6), "k": mix(colour, t["chip_ink"], 0.4)})
+    for line, part in enumerate(wrap(label, 152)):
+        canvas.text(part, 80, 64 + line * 18, t["ink"], anchor="middle")
+    return canvas.render()
+
+
+def pet_window(theme, stats):
+    t = THEMES[theme]
+    since = stats["days_since"]
+    mood = "asleep" if since is None or since > 6 else "hungry" if since > 1 else "happy"
+    last = {None: "never", 0: "today", 1: "yesterday"}.get(since, f"{since} days ago")
+    fed = stats["fed"]
+    canvas = window(theme, 824, 184, "pet.exe", f"A cat that eats my contributions. Mood: {mood}. Last fed: {last}. "
+                    f"{stats['last_7']:,} contributions eaten in the last 7 days.")
+    canvas.style = (
+        # One pace is one sprite pixel every 0.2 seconds, thirty paces there and thirty back.
+        ".walk{animation:walk 12s steps(30) infinite}@keyframes walk{50%{transform:translateX(180px)}}"
+        ".east{animation:east 12s steps(1) infinite}@keyframes east{50%{opacity:0}}"
+        ".west{opacity:0;animation:west 12s steps(1) infinite}@keyframes west{50%{opacity:1}}"
+        ".step{animation:east .4s steps(1) infinite}.stride{opacity:0;animation:west .4s steps(1) infinite}"
+        ".beat{animation:east 1.6s steps(1) infinite}"
+        ".zzz{animation:zzz 2.4s steps(1) infinite both}@keyframes zzz{0%{opacity:0}40%{opacity:1}}" + STILL
+    )
+    cat = {"#": t["series"][0], "o": t["chip_ink"], "p": "#F27DB0", "n": "#9C4F7C", "k": "#9C4F7C"}
+    floor = 154
+    top = floor - 96
+
+    canvas.rect(16, floor, 396, 2, t["line"])
+    for x in range(22, 408, 12):
+        canvas.rect(x, floor + 6, 4, 2, t["cell"])
+    canvas.sprite(BOWL_FULL if mood == "happy" else BOWL_EMPTY, 356, floor - 24, 4,
+                  {"#": t["series"][1], "p": t["series"][5]})
+    canvas.sprite(YARN, 196, floor - 28, 4, {"#": t["series"][2], "k": mix(t["series"][2], t["chip_ink"], 0.35)})
+    canvas.rect(224, floor - 4, 20, 4, t["series"][2])  # the loose end
+    if mood == "happy":  # walks up and down the room
+        canvas.begin(' class="walk"')
+        for facing, frames, heart in (("east", (CAT_WALK_A, CAT_WALK_B), 122),
+                                      ("west", (mirrored(CAT_WALK_A), mirrored(CAT_WALK_B)), 8)):
+            canvas.begin(f' class="{facing}"')
+            canvas.sprite(frames[0], 24, top, 6, cat, ' class="step"')
+            canvas.sprite(frames[1], 24, top, 6, cat, ' class="stride"')
+            canvas.bitmap(HEART, 24 + heart, top - 16, 2, t["accent"], ' class="beat"')
+            canvas.end()
+        canvas.end()
+    elif mood == "hungry":  # waits at the empty bowl
+        canvas.sprite(CAT_SIT, 250, top, 6, cat)
+        canvas.text("feed me", 298, top - 18, t["muted"], anchor="middle")
+    else:
+        canvas.sprite(CAT_SLEEP, 40, top, 6, cat)
+        for index, (letter, x, y) in enumerate([("z", 116, 72), ("z", 132, 56), ("Z", 150, 36)]):
+            canvas.begin(f' class="zzz" style="animation-delay:{index * 0.5}s"')
+            canvas.text(letter, x, y, t["muted"], scale=2 + index // 2)
+            canvas.end()
+
+    canvas.text("It eats my contributions", 440, 44, t["muted"])
+    lines(canvas, [(None, "Mood", mood), (None, "Last fed", last),
+                   (None, "Eaten in the last 7 days", f"{stats['last_7']:,}")], 70, 440, 800, 26)
+    start = 440 + canvas.text("Fed days", 440, 148, t["ink"]) + 14
+    for index, day in enumerate(fed):
+        canvas.rect(start + index * 16, 149, 12, 12, t["accent"] if day else t["cell"])
+    canvas.text(f"{sum(fed)} of {len(fed)}", 800, 148, t["accent"], anchor="end")
+    return canvas.render()
+
+
+def city_window(theme, stats):
+    """A skyline: one building per week, as tall as the week was busy, with a lit window per active day."""
+    t = THEMES[theme]
+    weeks = stats["weeks"]
+    totals = [sum(day["contributionCount"] for day in week["contributionDays"]) for week in weeks]
+    active = [sum(1 for day in week["contributionDays"] if day["contributionCount"]) for week in weeks]
+    peak = max(totals, default=0)
+    busiest = totals.index(peak) if peak else None
+    floors = [max(-(-days // 2), 1 + round(15 * (count / peak) ** 0.5)) if count else 0
+              for count, days in zip(totals, active)]
+    canvas = window(theme, 824, 272, "contribution city - last 12 months",
+                    f"A skyline with one building per week of the last 12 months. The busiest week had {peak:,} contributions.")
+    canvas.style = (
+        ".twinkle{animation:twinkle 2.4s steps(1) infinite}@keyframes twinkle{60%{opacity:.25}}"
+        ".flick{animation:flick 5s steps(1) infinite}@keyframes flick{90%{opacity:.3}95%{opacity:1}}" + STILL
+    )
+    rng, stars = random.Random(11), random.Random(5)
+    ground, storey = 204, 8
+    left = (820 - (len(weeks) * 14 - 2)) // 2
+    right = left + len(weeks) * 14 - 2
+
+    # The sky: a glow at the horizon, then the moon over the quiet end of the year, or the setting sun.
+    for index, colour in enumerate(t["sky"]):
+        canvas.rect(2, ground - 96 + index * 48, 816, 48, colour)
+    west = busiest is None or busiest >= len(weeks) / 2  # the half that has no flag in it
+    if theme == "dark":
+        for _ in range(34):
+            x, y = 12 + 2 * int(stars.random() * 398), 38 + 2 * int(stars.random() * 50)
+            canvas.rect(x, y, 2, 2, t["ink"], f' opacity=".6" class="twinkle" style="animation-delay:-{stars.random() * 2.4:.1f}s"'
+                        if stars.random() < 0.4 else ' opacity=".6"')
+        canvas.bitmap(MOON_BIG, 64 if west else 720, 44, 3, t["orb"])
+    else:
+        canvas.bitmap(disc(10)[:13], 60 if west else 680, ground - 52, 4, t["orb"])
+
+    lit, dark = [], []
+    for index, height in enumerate(floors):
+        x = left + index * 14
+        if not height:
+            if rng.random() < 0.45:  # nothing was built this week, so something grew
+                canvas.sprite(TREE, x, ground - 14, 2, {"#": t["series"][2], "k": t["towers"][0]})
+            continue
+        top = ground - height * storey
+        body = t["towers"][int(rng.random() * len(t["towers"]))]
+        canvas.rect(x, top, 12, height * storey, body)
+        roof = rng.random()
+        if index == busiest:
+            canvas.sprite(FLAG, x + 5, top - 12, 2, {"k": t["ink"], "#": t["accent"]})
+            label = f"busiest week: {peak:,}"
+            width = text_width(label) * 2
+            canvas.text(label, min(max(x + 6 - width // 2, left), right - width), top - 34, t["accent"])
+        elif roof < 0.3:
+            canvas.rect(x + 5, top - 8, 2, 8, body)
+        elif roof < 0.6:
+            canvas.rect(x + 2, top - 4, 8, 4, body)
+        slots = [(x + 2 + column * 5, top + 2 + level * storey) for level in range(height) for column in range(2)]
+        order = sorted(range(len(slots)), key=lambda _: rng.random())
+        for place, slot in enumerate(order):
+            wx, wy = slots[slot]
+            if place >= active[index]:
+                dark.append(f"M{wx} {wy}h3v4h-3z")
+            elif rng.random() < 0.12:  # a few windows flicker
+                canvas.rect(wx, wy, 3, 4, t["glow"], f' class="flick" style="animation-duration:{3 + rng.random() * 5:.1f}s;'
+                                                      f'animation-delay:-{rng.random() * 5:.1f}s"')
+            else:
+                lit.append(f"M{wx} {wy}h3v4h-3z")
+    canvas.path("".join(dark), t["pane"])
+    canvas.path("".join(lit), t["glow"])
+
+    canvas.rect(left - 12, ground, right - left + 24, 2, t["line"])
+    canvas.rect(left - 12, ground + 2, right - left + 24, 2, t["shadow"])
+    month = None
+    for index, week in enumerate(weeks):
+        first = datetime.fromisoformat(week["contributionDays"][0]["date"])
+        if first.month != month and index < len(weeks) - 2:
+            if month is not None or first.day <= 7:
+                canvas.text(first.strftime("%b"), left + index * 14, ground + 12, t["muted"])
+            month = first.month
+    canvas.text("One building is one week, lit windows are active days", 40, ground + 36, t["muted"])
     return canvas.render()
 
 
@@ -514,15 +975,16 @@ def columns(canvas, values, left, top, width, gap, colours):
                         colours[index] if cell < lit else t["cell"])
 
 
-def lines(canvas, rows, top):
-    """Label and value lines under a chart. Rows are (colour or None, label, value)."""
+def lines(canvas, rows, top, left=16, right=390, pitch=22):
+    """Label and value lines joined by a dotted leader. Rows are (colour or None, label, value)."""
     t = canvas.t
     for index, (colour, label, value) in enumerate(rows):
-        y = top + index * 22
+        y = top + index * pitch
         if colour:
-            canvas.rect(16, y + 2, 10, 10, colour)
-        start = (36 if colour else 16) + canvas.text(label, 36 if colour else 16, y, t["ink"])
-        end = 390 - canvas.text(value, 390, y, t["accent"], anchor="end")
+            canvas.rect(left, y + 2, 10, 10, colour)
+        indent = left + 20 if colour else left
+        start = indent + canvas.text(label, indent, y, t["ink"])
+        end = right - canvas.text(value, right, y, t["accent"], anchor="end")
         for x in range(start + 8, end - 6, 6):
             canvas.rect(x, y + 10, 2, 2, t["cell"])
 
@@ -584,9 +1046,12 @@ def main():
 
     user, commits = fetch(token, private=bool(personal))
     stats = collect(user, commits, private=bool(personal))
+    season = SEASONS.get(datetime.now(timezone.utc).month)
     for theme in THEMES:
         cards = {
-            "hero": hero(theme, stats),
+            "hero": hero(theme, stats, season),
+            "pet": pet_window(theme, stats),
+            "city": city_window(theme, stats),
             "skills": skills(theme),
             "activity": activity_window(theme, stats),
             "totals": totals_window(theme, stats),
@@ -595,6 +1060,8 @@ def main():
             "hours": hours_window(theme, stats),
             "week": week_window(theme, stats),
         }
+        for index, (label, picture) in enumerate(DESKTOP):
+            cards[f"icon-{label.lower()}"] = icon(theme, label, picture, index)
         for name, content in cards.items():
             (out / f"{name}-{theme}.svg").write_text(content, encoding="utf-8")
     print(f"Wrote the cards to {out}/ from {len(commits)} commits")
