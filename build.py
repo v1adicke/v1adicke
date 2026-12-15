@@ -5,13 +5,23 @@ Usage: GITHUB_TOKEN=... python3 build.py [out_dir]
 
 GITHUB_TOKEN sees public repositories only. Set STATS_TOKEN to a personal token
 that can read your private repositories to count those too: only totals are drawn.
-Standard library only.
+
+With SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET and SPOTIFY_REFRESH_TOKEN set (tools/spotify-connect.sh
+gets them) the Spotify card shows what is playing. "python3 build.py out_dir spotify" builds only
+that card.
+
+Standard library only. If Pillow is installed, the album cover is drawn too.
 """
 
+import base64
+import io
 import json
 import os
 import random
 import sys
+import unicodedata
+import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from html import escape
@@ -83,6 +93,44 @@ FONT = bytes.fromhex(
     "7C14141408" "081414187C" "7C08040408" "4854545420" "043F444020" "3C4040207C" "1C2040201C" "3C4030403C"
     "4428102844" "0C5050503C" "4464544C44" "0008364100" "00007F0000" "0041360800" "0804081008"
 )
+
+# Russian letters that have no twin among the Latin ones, seven rows of five pixels each.
+CYRILLIC = {
+    "Б": "#####/#..../#..../####./#...#/#...#/####.", "Г": "#####/#..../#..../#..../#..../#..../#....",
+    "Д": "..##./.#.#./.#.#./.#.#./.#.#./#####/#...#", "Ё": ".#.#./#####/#..../####./#..../#..../#####",
+    "Ж": "#.#.#/#.#.#/.###./..#../.###./#.#.#/#.#.#", "З": ".###./#...#/....#/..##./....#/#...#/.###.",
+    "И": "#...#/#...#/#..##/#.#.#/##..#/#...#/#...#", "Й": ".#.#./#...#/#..##/#.#.#/##..#/#...#/#...#",
+    "Л": "..###/.#..#/.#..#/.#..#/.#..#/.#..#/#...#", "П": "#####/#...#/#...#/#...#/#...#/#...#/#...#",
+    "У": "#...#/#...#/#...#/.####/....#/#...#/.###.", "Ф": "..#../.###./#.#.#/#.#.#/#.#.#/.###./..#..",
+    "Ц": "#..#./#..#./#..#./#..#./#..#./#####/....#", "Ч": "#...#/#...#/#...#/.####/....#/....#/....#",
+    "Ш": "#.#.#/#.#.#/#.#.#/#.#.#/#.#.#/#.#.#/#####", "Щ": "#.#.#/#.#.#/#.#.#/#.#.#/#.#.#/#####/....#",
+    "Ъ": "##.../.#.../.#.../.###./.#..#/.#..#/.###.", "Ы": "#...#/#...#/#...#/##..#/#.#.#/#.#.#/##..#",
+    "Ь": "#..../#..../#..../####./#...#/#...#/####.", "Э": ".###./#...#/....#/..###/....#/#...#/.###.",
+    "Ю": "#..#./#.#.#/#.#.#/###.#/#.#.#/#.#.#/#..#.", "Я": ".####/#...#/#...#/.####/..#.#/.#..#/#...#",
+    "б": "..###/.#.../#..../####./#...#/#...#/.###.", "в": "...../...../####./#...#/####./#...#/####.",
+    "г": "...../...../####./#..../#..../#..../#....", "д": "...../...../..##./.#.#./.#.#./#####/#...#",
+    "ё": ".#.#./...../.###./#...#/#####/#..../.###.", "ж": "...../...../#.#.#/#.#.#/.###./#.#.#/#.#.#",
+    "з": "...../...../####./....#/.###./....#/####.", "и": "...../...../#...#/#..##/#.#.#/##..#/#...#",
+    "й": ".#.#./..#../#...#/#..##/#.#.#/##..#/#...#", "к": "...../...../#..#./#.#../##.../#.#../#..#.",
+    "л": "...../...../..###/.#..#/.#..#/.#..#/#...#", "м": "...../...../#...#/##.##/#.#.#/#...#/#...#",
+    "н": "...../...../#...#/#...#/#####/#...#/#...#", "п": "...../...../#####/#...#/#...#/#...#/#...#",
+    "т": "...../...../#####/..#../..#../..#../..#..", "ф": "..#../..#../.###./#.#.#/#.#.#/.###./..#..",
+    "ц": "...../...../#..#./#..#./#..#./#####/....#", "ч": "...../...../#...#/#...#/.####/....#/....#",
+    "ш": "...../...../#.#.#/#.#.#/#.#.#/#.#.#/#####", "щ": "...../...../#.#.#/#.#.#/#.#.#/#####/....#",
+    "ъ": "...../...../##.../.#.../.###./.#..#/.###.", "ы": "...../...../#...#/#...#/##..#/#.#.#/##..#",
+    "ь": "...../...../#..../#..../####./#...#/####.", "э": "...../...../####./....#/..###/....#/####.",
+    "ю": "...../...../#..#./#.#.#/###.#/#.#.#/#..#.", "я": "...../...../.####/#...#/.####/.#..#/#...#",
+}
+# Bold is made by smearing a letter one pixel to the right, which would close gaps that are one pixel wide.
+# These letters get the listed columns doubled first.
+STRETCH = {**dict.fromkeys("ЖШЩЮФЫжшщюфы", (1, 3)), **dict.fromkeys("ДЁЙМдёйм", (2,))}
+# The rest of the alphabet is drawn with the Latin letter of the same shape.
+TWINS = dict(zip("АВЕКМНОРСТХаеорсух", "ABEKMHOPCTXaeopcyx"))
+# Signs that have a plain equivalent in the font.
+PLAIN = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"', "«": '"', "»": '"', "–": "-", "—": "-",
+                       "…": "...", "×": "x", "•": "*", "\u00a0": " ", "і": "i", "І": "I", "ї": "i", "Ї": "I",
+                       "є": "е", "Є": "Е", "ґ": "г", "Ґ": "Г", "ў": "у", "Ў": "У",
+                       "æ": "ae", "Æ": "AE", "ø": "o", "Ø": "O", "ß": "ss", "ł": "l", "Ł": "L", "đ": "d", "ı": "i"})
 
 HEART = [".##.##.", "#######", "#######", "#######", ".#####.", "..###..", "...#..."]
 SPARKLE = ["...#...", "...#...", "..###..", "#######", "..###..", "...#...", "...#..."]
@@ -265,6 +313,16 @@ LEAF = [
     "###.",
     "#...",
 ]
+NOTE = [
+    "....######",
+    "....######",
+    "....#....#",
+    "....#....#",
+    "....#....#",
+    "..###..###",
+    ".####.####",
+    ".###..###.",
+]
 YARN = [
     "..###..",
     ".#####.",
@@ -353,6 +411,89 @@ def fetch(token, private):
                 break
             cursor = history["pageInfo"]["endCursor"]
     return user, list(commits.values())
+
+
+def spotify_token(client, secret, refresh):
+    """Trades the long-lived refresh token for an access token, which works for an hour."""
+    basic = base64.b64encode(f"{client}:{secret}".encode()).decode()
+    request = urllib.request.Request(
+        "https://accounts.spotify.com/api/token",
+        data=urllib.parse.urlencode({"grant_type": "refresh_token", "refresh_token": refresh}).encode(),
+        headers={"Authorization": f"Basic {basic}"},
+    )
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return json.load(response)["access_token"]
+
+
+def player(token, path):
+    """Asks Spotify's player. The answer is empty when nothing is playing."""
+    request = urllib.request.Request(f"https://api.spotify.com/v1/me/player/{path}",
+                                     headers={"Authorization": f"Bearer {token}"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        body = response.read()
+    return json.loads(body) if body else None
+
+
+def cover(url, size=26):
+    """The album cover shrunk to a few big pixels, as rows of colours. Needs Pillow, else there is none."""
+    try:
+        from PIL import Image
+    except ImportError:
+        return None
+    with urllib.request.urlopen(url, timeout=30) as response:
+        image = Image.open(io.BytesIO(response.read())).convert("RGB")
+    image = image.resize((size, size), Image.Resampling.BOX).quantize(24).convert("RGB")
+    return [["#%02X%02X%02X" % image.getpixel((x, y)) for x in range(size)] for y in range(size)]
+
+
+def listening(client, secret, refresh):
+    """What is playing on Spotify, or played last, and the tracks before it.
+
+    The state is "offline" when Spotify turns the keys down. None means Spotify could not be reached,
+    which says nothing about the keys.
+    """
+    def track(item):
+        album = item.get("album") or {}
+        return {"title": plain(item.get("name") or "?"),
+                "artist": plain(", ".join(artist["name"] for artist in item.get("artists", []))),
+                "album": plain(album.get("name") or ""), "images": album.get("images") or []}
+
+    try:
+        token = spotify_token(client, secret, refresh)
+        current = player(token, "currently-playing")
+        history = (player(token, "recently-played?limit=12") or {}).get("items", [])
+    except urllib.error.HTTPError as error:
+        print(f"Spotify said {error.code} {error.reason}", file=sys.stderr)
+        # 400 or 401: the sign-in has run out, it lasts 180 days, or a key is wrong. 403: the account has no Premium.
+        return {"state": "offline"} if error.code in (400, 401, 403) else None
+    except (OSError, ValueError, KeyError) as error:
+        print(f"Spotify could not be read: {error}", file=sys.stderr)
+        return None
+
+    before = [track(entry["track"]) for entry in history]
+    if current and current.get("item") and current.get("currently_playing_type") == "track":
+        now = datetime.now(timezone.utc) + timedelta(hours=UTC_OFFSET)
+        music = dict(track(current["item"]), state="playing" if current.get("is_playing") else "paused",
+                     checked=f"{now:%H:%M}")
+    elif before:
+        played = datetime.fromisoformat(history[0]["played_at"].replace("Z", "+00:00")) + timedelta(hours=UTC_OFFSET)
+        music = dict(before.pop(0), state="last", when=f"{played:%b} {played.day}, {played:%H:%M}")
+    else:
+        return {"state": "silent"}
+
+    # The tracks before this one, each named once.
+    seen, earlier = {(music["title"], music["artist"])}, []
+    for entry in before:
+        if (entry["title"], entry["artist"]) not in seen:
+            seen.add((entry["title"], entry["artist"]))
+            earlier.append(entry)
+    music["before"] = earlier[:3]
+    try:
+        music["cover"] = cover(music["images"][-1]["url"]) if music["images"] else None
+    except (OSError, ValueError, KeyError) as error:
+        print(f"The cover could not be read: {error}", file=sys.stderr)
+        music["cover"] = None
+    return music
 
 
 def collect(user, commits, private):
@@ -456,11 +597,39 @@ def runs(rows, char="#"):
     return "".join(path)
 
 
+def plain(text):
+    """Keeps what the font can draw, ASCII and Russian. Accents are dropped, anything else becomes "?"."""
+    out = []
+    for char in text.translate(PLAIN):
+        if " " <= char <= "~" or char in CYRILLIC or char in TWINS:
+            out.append(char)
+        else:
+            base = unicodedata.normalize("NFKD", char)[0]
+            out.append(base if " " <= base <= "~" else "?")
+    return "".join(out)
+
+
+def fit(text, width, scale=2, bold=False):
+    """Cuts text that is wider than this many pixels and marks the cut with two dots."""
+    if text_width(text, bold) * scale <= width:
+        return text
+    while text and text_width(text.rstrip() + "..", bold) * scale > width:
+        text = text[:-1]
+    return text.rstrip() + ".."
+
+
 def glyph(char, bold):
-    index = ord(char) - 32
-    if not 0 <= index < len(FONT) // 5:
-        index = ord("?") - 32
-    columns = list(FONT[index * 5:index * 5 + 5])
+    stretch = STRETCH.get(char, ()) if bold else ()
+    char = TWINS.get(char, char)
+    if char in CYRILLIC:
+        rows = CYRILLIC[char].split("/")
+        columns = [sum(1 << row for row in range(7) if rows[row][column] == "#") for column in range(5)]
+    else:
+        index = ord(char) - 32
+        if not 0 <= index < len(FONT) // 5:
+            index = ord("?") - 32
+        columns = list(FONT[index * 5:index * 5 + 5])
+    columns = [column for index, column in enumerate(columns) for _ in range(1 + (index in stretch))]
     if char == " ":
         columns = [0, 0]
     elif not char.isdigit():  # digits keep their full width so that numbers line up
@@ -713,6 +882,73 @@ def icon(theme, label, picture, index):
                   {"#": colour, "w": mix(colour, "#FFFFFF", 0.6), "k": mix(colour, t["chip_ink"], 0.4)})
     for line, part in enumerate(wrap(label, 152)):
         canvas.text(part, 80, 64 + line * 18, t["ink"], anchor="middle")
+    return canvas.render()
+
+
+def spotify_window(theme, music):
+    t = THEMES[theme]
+    state = music["state"]
+    if state in ("offline", "silent"):
+        message = "Nothing has been played yet" if state == "silent" else "Spotify is not connected right now"
+        canvas = window(theme, 824, 100, "spotify", f"Spotify. {message}.")
+        canvas.bitmap(NOTE, 20, 46, 4, t["series"][1])
+        canvas.text(message, 76, 54, t["muted"])
+        return canvas.render()
+
+    zone = f"UTC+{UTC_OFFSET}"
+    status, name = {
+        "playing": ("playing now", f"now playing - checked at {music.get('checked')} {zone}"),
+        "paused": ("paused", f"paused - checked at {music.get('checked')} {zone}"),
+        "last": (f"last played {music.get('when')}", f"last played - {zone}"),
+    }[state]
+    canvas = window(theme, 824, 172, f"spotify - {name}", f"Spotify, {status}: {music['title']} by {music['artist']}.")
+
+    # The cover, or a note where it would be.
+    canvas.rect(18, 42, 108, 108, t["line"])
+    if music.get("cover"):
+        for colour in sorted({pixel for row in music["cover"] for pixel in row}):
+            canvas.bitmap(["".join("#" if pixel == colour else "." for pixel in row) for row in music["cover"]],
+                          20, 44, 4, colour)
+    else:
+        canvas.rect(20, 44, 104, 104, t["cell"])
+        canvas.bitmap(NOTE, 42, 64, 6, t["series"][1])
+
+    # A level meter of five bars. It moves while something plays.
+    playing = state == "playing"
+    levels, rest = [2, 4, 3, 4, 1, 3, 2, 4], [2, 4, 3, 1, 3]
+    if playing:
+        canvas.style = "".join(
+            f"@keyframes eq{cell}{{" + "".join(f"{index * 12.5}%{{opacity:{1 if level > cell else 0.18}}}"
+                                              for index, level in enumerate(levels)) + "}"
+            for cell in range(4)
+        ) + STILL
+    for bar in range(5):
+        for cell in range(4):
+            motion = (f' style="animation:eq{cell} {1 + bar % 3 * 0.17:.2f}s steps(1) -{bar * 0.37:.2f}s infinite"'
+                      if playing else "")
+            canvas.rect(144 + bar * 6, 56 - cell * 4, 4, 3, t["accent"] if playing else t["muted"],
+                        f' opacity="{1 if playing and rest[bar] > cell else 0.18}"{motion}')
+    canvas.text(status, 182, 46, t["accent"] if playing else t["muted"])
+
+    earlier = music.get("before") or []
+    room = 326 if earlier else 660
+    if text_width(music["title"], True) * 3 <= room:
+        canvas.text(music["title"], 144, 72, t["ink"], scale=3, bold=True)
+    else:
+        canvas.text(fit(music["title"], room, 2, True), 144, 76, t["ink"], bold=True)
+    canvas.text(fit(music["artist"], room), 144, 106, t["accent"])
+    canvas.text(fit(music["album"], room), 144, 128, t["muted"])
+
+    if earlier:
+        for y in range(44, 148, 6):
+            canvas.rect(486, y, 2, 2, t["cell"])
+        canvas.text("before that", 504, 46, t["muted"])
+        for index, entry in enumerate(earlier):
+            y = 72 + index * 28
+            canvas.bitmap(NOTE, 504, y - 1, 2, t["series"][index % len(t["series"])])
+            end = 532 + canvas.text(fit(entry["title"], 270), 532, y, t["ink"])
+            if 800 - end - 14 > 60:
+                canvas.text(fit(entry["artist"], 800 - end - 14), end + 14, y, t["muted"])
     return canvas.render()
 
 
@@ -1037,12 +1273,24 @@ def week_window(theme, stats):
 
 
 def main():
+    out = Path(sys.argv[1] if len(sys.argv) > 1 else "dist")
+    out.mkdir(parents=True, exist_ok=True)
+
+    keys = [os.environ.get(name) for name in ("SPOTIFY_CLIENT_ID", "SPOTIFY_CLIENT_SECRET", "SPOTIFY_REFRESH_TOKEN")]
+    music = listening(*keys) if all(keys) else {"state": "offline"}
+    if sys.argv[2:] == ["spotify"]:
+        if music is None:
+            print("Spotify did not answer, the card stays as it was")
+            return
+        for theme in THEMES:
+            (out / f"spotify-{theme}.svg").write_text(spotify_window(theme, music), encoding="utf-8")
+        print(f"Wrote the Spotify card to {out}/: {music['state']}")
+        return
+
     personal = os.environ.get("STATS_TOKEN")
     token = personal or os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
     if not token:
         sys.exit("Set GITHUB_TOKEN to a token that can read public data.")
-    out = Path(sys.argv[1] if len(sys.argv) > 1 else "dist")
-    out.mkdir(parents=True, exist_ok=True)
 
     user, commits = fetch(token, private=bool(personal))
     stats = collect(user, commits, private=bool(personal))
@@ -1062,6 +1310,7 @@ def main():
         }
         for index, (label, picture) in enumerate(DESKTOP):
             cards[f"icon-{label.lower()}"] = icon(theme, label, picture, index)
+        cards["spotify"] = spotify_window(theme, music or {"state": "offline"})
         for name, content in cards.items():
             (out / f"{name}-{theme}.svg").write_text(content, encoding="utf-8")
     print(f"Wrote the cards to {out}/ from {len(commits)} commits")
