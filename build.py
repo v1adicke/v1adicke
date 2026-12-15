@@ -19,6 +19,7 @@ import json
 import os
 import random
 import sys
+import time
 import unicodedata
 import urllib.error
 import urllib.parse
@@ -413,45 +414,56 @@ def fetch(token, private):
     return user, list(commits.values())
 
 
-def spotify_token(client, secret, refresh):
-    """Trades the long-lived refresh token for an access token, which works for an hour."""
+def spotify_token(client, secret, refresh, timeout=30):
+    """Trades the long-lived refresh token for an access token and the seconds it works for, an hour as a rule."""
     basic = base64.b64encode(f"{client}:{secret}".encode()).decode()
     request = urllib.request.Request(
         "https://accounts.spotify.com/api/token",
         data=urllib.parse.urlencode({"grant_type": "refresh_token", "refresh_token": refresh}).encode(),
         headers={"Authorization": f"Basic {basic}"},
     )
-    with urllib.request.urlopen(request, timeout=30) as response:
-        return json.load(response)["access_token"]
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        answer = json.load(response)
+    return answer["access_token"], answer.get("expires_in", 3600)
 
 
-def player(token, path):
+def player(token, path, timeout=30):
     """Asks Spotify's player. The answer is empty when nothing is playing."""
     request = urllib.request.Request(f"https://api.spotify.com/v1/me/player/{path}",
                                      headers={"Authorization": f"Bearer {token}"})
-    with urllib.request.urlopen(request, timeout=30) as response:
+    with urllib.request.urlopen(request, timeout=timeout) as response:
         body = response.read()
     return json.loads(body) if body else None
 
 
-def cover(url, size=26):
+def cover(url, size=26, timeout=30):
     """The album cover shrunk to a few big pixels, as rows of colours. Needs Pillow, else there is none."""
     try:
         from PIL import Image
     except ImportError:
         return None
-    with urllib.request.urlopen(url, timeout=30) as response:
+    with urllib.request.urlopen(url, timeout=timeout) as response:
         image = Image.open(io.BytesIO(response.read())).convert("RGB")
     image = image.resize((size, size), Image.Resampling.BOX).quantize(24).convert("RGB")
     return [["#%02X%02X%02X" % image.getpixel((x, y)) for x in range(size)] for y in range(size)]
 
 
-def listening(client, secret, refresh):
+def listening(client, secret, refresh, budget=90, sign_in=None):
     """What is playing on Spotify, or played last, and the tracks before it.
 
-    The state is "offline" when Spotify turns the keys down. None means Spotify could not be reached,
-    which says nothing about the keys.
+    The state is "offline" when Spotify turns the keys down, and "busy" when it says to come back
+    in "wait" seconds. None means Spotify could not be reached, which says nothing about the keys.
+    All the calls together get budget seconds. sign_in, when given, hands out the access token.
     """
+    deadline = time.monotonic() + budget
+
+    def left():
+        """The seconds the next call may take. Running out counts as Spotify not answering."""
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError("Spotify took too long")
+        return min(remaining, 30)
+
     def track(item):
         album = item.get("album") or {}
         return {"title": plain(item.get("name") or "?"),
@@ -459,11 +471,14 @@ def listening(client, secret, refresh):
                 "album": plain(album.get("name") or ""), "images": album.get("images") or []}
 
     try:
-        token = spotify_token(client, secret, refresh)
-        current = player(token, "currently-playing")
-        history = (player(token, "recently-played?limit=12") or {}).get("items", [])
+        token = sign_in(client, secret, refresh, left()) if sign_in else spotify_token(client, secret, refresh, left())[0]
+        current = player(token, "currently-playing", left())
+        history = (player(token, "recently-played?limit=12", left()) or {}).get("items", [])
     except urllib.error.HTTPError as error:
         print(f"Spotify said {error.code} {error.reason}", file=sys.stderr)
+        if error.code == 429:
+            pause = error.headers.get("Retry-After", "") if error.headers else ""
+            return {"state": "busy", "wait": int(pause) if pause.isdigit() else 30}
         # 400 or 401: the sign-in has run out, it lasts 180 days, or a key is wrong. 403: the account has no Premium.
         return {"state": "offline"} if error.code in (400, 401, 403) else None
     except (OSError, ValueError, KeyError) as error:
@@ -489,7 +504,7 @@ def listening(client, secret, refresh):
             earlier.append(entry)
     music["before"] = earlier[:3]
     try:
-        music["cover"] = cover(music["images"][-1]["url"]) if music["images"] else None
+        music["cover"] = cover(music["images"][-1]["url"], timeout=left()) if music["images"] else None
     except (OSError, ValueError, KeyError) as error:
         print(f"The cover could not be read: {error}", file=sys.stderr)
         music["cover"] = None
@@ -1278,6 +1293,8 @@ def main():
 
     keys = [os.environ.get(name) for name in ("SPOTIFY_CLIENT_ID", "SPOTIFY_CLIENT_SECRET", "SPOTIFY_REFRESH_TOKEN")]
     music = listening(*keys) if all(keys) else {"state": "offline"}
+    if music and music["state"] == "busy":
+        music = None
     if sys.argv[2:] == ["spotify"]:
         if music is None:
             print("Spotify did not answer, the card stays as it was")

@@ -184,17 +184,33 @@ finish() {
 # Replace the example below. Set TOTAL_STAGES to match the stages you write.
 # ──────────────────────────────────────────────────────────────────────────
 
-TOTAL_STAGES=4
+TOTAL_STAGES=6
 
-# gh writes the secrets to this repository, wherever the wizard is started from.
-export GH_REPO="${GH_REPO:-v1adicke/v1adicke}"
 PORT=8974
 REDIRECT="http://127.0.0.1:${PORT}/callback"
+# The folder that holds api/spotify.py. Vercel publishes what is in it.
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-if ! command -v python3 >/dev/null 2>&1; then
-  warn "python3 is needed for the sign-in stage"
-  exit 1
-fi
+for tool in python3 npx; do
+  if ! command -v "$tool" >/dev/null 2>&1; then
+    warn "$tool is needed and was not found"
+    exit 1
+  fi
+done
+
+# Vercel's command-line tool. npx fetches it when it is not there yet, nothing is installed for good.
+vercel() { npx --yes vercel@latest --cwd "$HERE" "$@"; }
+# Set, these two would send the keys to another project than the one this folder belongs to.
+unset VERCEL_PROJECT_ID VERCEL_ORG_ID
+
+# Says which Vercel project this folder belongs to, or the project of the given name: OWNER/NAME,
+# with a + after it when a repository is connected. Says nothing when Vercel does not know it.
+which_project() {
+  vercel project inspect "$@" --json 2>/dev/null | python3 -c '
+import json, sys
+project = json.load(sys.stdin)
+print(project["owner"]["slug"] + "/" + project["name"] + ("+" if project.get("repository") else ""))' 2>/dev/null || true
+}
 
 # Waits for Spotify to send the browser back, trades the code for tokens and tries them.
 # Says what happened on stderr. Prints the refresh token, and nothing else, on stdout.
@@ -295,6 +311,66 @@ PY
 
 banner "Spotify for the profile cards"
 
+stage "Vercel: sign in"
+say "Vercel draws the Spotify window each time somebody opens the profile. Its free plan is enough."
+note "Looking for a sign-in. The first time this takes a moment."
+signed_in() { vercel whoami --non-interactive </dev/null >/dev/null 2>&1; }
+if signed_in; then
+  note "This computer is already signed in to Vercel."
+else
+  step "A page opens in the browser. Sign up or sign in there, Continue with GitHub is the quickest."
+  step "Then confirm the sign-in for this computer on that page."
+  note "The page's address shows below as well. It works for 10 minutes: if signing up takes longer, try again here."
+  note "Ctrl-C in this window stops the sign-in, so do not copy the address with it."
+  while true; do
+    # NO_MOTION leaves Vercel's sign-in at two plain lines. Stopped with Ctrl-C it still says that
+    # all went well, so the sign-in is looked for again afterwards.
+    NO_MOTION=1 vercel login || true
+    signed_in && break
+    warn "The sign-in to Vercel did not finish."
+    if ! confirm "Try again? A new page opens."; then
+      warn "Nothing was saved, run the wizard again."
+      exit 1
+    fi
+  done
+fi
+pause
+
+stage "Vercel: the project"
+if [[ ! -f "$HERE/.vercel/project.json" ]]; then
+  say "The project's name becomes the window's address: NAME.vercel.app"
+  note "Lowercase letters, digits and dashes. If the name is taken, Vercel adds a few letters to the address."
+  ask VERCEL_PROJECT "Name of the project (Enter for v1adicke):"
+  VERCEL_PROJECT="${VERCEL_PROJECT:-v1adicke}"
+  # The project is made here, on its own. Left to make it, the link below would also connect the
+  # GitHub repository, and then every push would publish. Making fails when the name is already yours.
+  vercel project create "$VERCEL_PROJECT" >/dev/null 2>&1 || true
+  OWNER="$(which_project "$VERCEL_PROJECT")"
+  OWNER="${OWNER%%/*}"
+  if [[ -z "$OWNER" ]]; then
+    warn "The project could not be made. Nothing was saved, run the wizard again."
+    exit 1
+  fi
+  # The owner is named, so that the link looks where the project was just made and nowhere else.
+  if ! vercel link --yes --scope "$OWNER" --project "$VERCEL_PROJECT"; then
+    warn "The project was not set up. Nothing was saved, run the wizard again."
+    exit 1
+  fi
+fi
+LINKED="$(which_project)"
+PROJECT="${LINKED%+}"
+if [[ -z "$PROJECT" ]]; then
+  warn "Vercel does not know the project of this folder. Delete the .vercel folder and run the wizard again."
+  exit 1
+fi
+if [[ "$LINKED" == *+ ]]; then
+  warn "A repository is connected to this project, so every push publishes too."
+  note "To publish only by hand: npx vercel@latest git disconnect"
+fi
+say "The keys and the window go to the Vercel project  ${PROJECT}"
+note "For another project, stop here with Ctrl-C, delete the .vercel folder and run the wizard again."
+pause
+
 stage "Spotify: allow the sign-in address"
 say "Spotify sends the sign-in back only to an address that the app lists."
 open_url "https://developer.spotify.com/dashboard"
@@ -335,27 +411,54 @@ if [[ -z "$SPOTIFY_REFRESH_TOKEN" ]]; then
 fi
 pause
 
-stage "GitHub: save the keys"
-say "The three values go to the Actions secrets of ${GH_REPO}."
+stage "Vercel: save the keys and publish"
+say "The three values go to the Vercel project as secrets. Then the window is published."
 note "A secret can be replaced but never read back. Nothing is written to this computer."
-if ! confirm "Save them to ${GH_REPO}? They replace the ones saved before."; then
+if ! confirm "Save them to ${PROJECT} and publish there? They replace the ones saved before."; then
   warn "Nothing was saved."
   exit 1
 fi
-set_secret SPOTIFY_CLIENT_ID "$SPOTIFY_CLIENT_ID"
-set_secret SPOTIFY_CLIENT_SECRET "$SPOTIFY_CLIENT_SECRET"
-set_secret SPOTIFY_REFRESH_TOKEN "$SPOTIFY_REFRESH_TOKEN"
-STARTED=""
-if (( ${#SKIPPED[@]} == 0 )) && gh workflow run spotify.yml >/dev/null 2>&1; then
-  STARTED="yes"
+if [[ "$(which_project)" != "$LINKED" ]]; then
+  warn "This folder went to another Vercel project meanwhile. Nothing was saved, run the wizard again."
+  exit 1
+fi
+SAVED=()
+save_key() {
+  if printf '%s' "$2" | vercel env add "$1" --environment production --sensitive --force >/dev/null 2>&1; then
+    SAVED+=("$1")
+    printf '  %s✓ saved%s %s\n' "$GREEN" "$RESET" "$1"
+  else
+    SKIPPED+=("the Vercel secret $1")
+    warn "$1 was not saved"
+  fi
+}
+save_key SPOTIFY_CLIENT_ID "$SPOTIFY_CLIENT_ID"
+save_key SPOTIFY_CLIENT_SECRET "$SPOTIFY_CLIENT_SECRET"
+save_key SPOTIFY_REFRESH_TOKEN "$SPOTIFY_REFRESH_TOKEN"
+ADDRESS=""
+if (( ${#SKIPPED[@]} == 0 )); then
+  note "Publishing, this takes about a minute."
+  if PUBLISHED="$(vercel deploy --prod --yes)"; then
+    PUBLISHED="$(printf '%s' "$PUBLISHED" | grep -oE '[a-z0-9.-]+\.vercel\.app' | head -n 1 || true)"
+    # Of the addresses this got, the shortest is the one that stays and that anybody can open.
+    ADDRESS="$(vercel inspect "$PUBLISHED" 2>&1 | grep -oE '[a-z0-9.-]+\.vercel\.app' | grep -vxF "$PUBLISHED" \
+      | awk '{ print length($0), $0 }' | sort -n | head -n 1 | cut -d' ' -f2 || true)"
+  else
+    SKIPPED+=("publishing: npx vercel@latest deploy --prod")
+    warn "The window was not published."
+  fi
 fi
 pause
 
 finish
-if [[ -n "$STARTED" ]]; then
-  note "The Spotify card is being built now. It shows on the profile within a few minutes."
+(( ${#SAVED[@]} )) && note "saved ${#SAVED[@]} secret(s) to Vercel: ${SAVED[*]}"
+if [[ -n "$ADDRESS" ]]; then
+  note "The window is at  https://${ADDRESS}/api/spotify?theme=dark"
+elif (( ${#SKIPPED[@]} )); then
+  note "The window was not published. Run this wizard again."
 else
-  note "The Spotify card shows after the next update of the cards."
+  note "Published. The address is on the project's page at vercel.com, under Domains."
 fi
-note "Spotify's sign-in lasts 180 days. When the card says that Spotify is not connected, run this wizard again."
+note "Spotify's sign-in lasts 180 days. When the window says that Spotify is not connected, run this wizard again."
+note "After a change to how the window looks, publish it again: npx vercel@latest deploy --prod"
 printf '\n'
