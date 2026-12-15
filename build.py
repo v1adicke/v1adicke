@@ -17,7 +17,7 @@ from html import escape
 from pathlib import Path
 
 LOGIN = "v1adicke"
-TAGLINE = "Data & Chips enjoyer"
+TAGLINE = "data&chips"
 UTC_OFFSET = 3  # commit hours and weekdays are shown in this timezone
 
 # Each group gets its own chip colour.
