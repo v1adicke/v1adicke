@@ -76,7 +76,8 @@ def music():
     with LOCK:
         if time.monotonic() >= MEMORY["next"]:
             answer, wait = ask(keys), FRESH
-            print(f"Asked Spotify: {answer['state'] if answer else 'no answer'}")
+            heard = f" (the player said: {answer['heard']})" if answer and answer.get("heard") else ""
+            print(f"Asked Spotify: {answer['state'] if answer else 'no answer'}{heard}")
             if answer and answer["state"] == "busy":
                 answer, wait = None, max(FRESH, answer["wait"])
             if answer and answer["state"] == "offline":

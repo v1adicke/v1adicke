@@ -281,6 +281,22 @@ class Card(unittest.TestCase):
         self.assertIn(WORDS["offline"], self.get()[1])
         self.assertEqual(len(self.spotify.asked), asked)
 
+    def test_the_log_says_what_the_player_answered(self):
+        answers = {
+            "playing (the player said: track, playing, with a track)": NOW,
+            "last (the player said: nothing)": None,
+            "last (the player said: ad, playing, without a track)":
+                {"is_playing": True, "currently_playing_type": "ad", "item": None},
+            "last (the player said: episode, paused, without a track)":
+                {"is_playing": False, "currently_playing_type": "episode", "item": None},
+        }
+        for line, now in answers.items():
+            with self.subTest(line=line):
+                card.MEMORY.update(BLANK)
+                self.spotify.now = now
+                self.get()
+                self.assertIn(f"Asked Spotify: {line}\n", self.said.getvalue())
+
     def test_without_keys_nobody_is_asked(self):
         with mock.patch.dict(os.environ, {name: "" for name in SECRETS}):
             self.assertIn(WORDS["offline"], self.get()[1])

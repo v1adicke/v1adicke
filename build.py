@@ -485,6 +485,10 @@ def listening(client, secret, refresh, budget=90, sign_in=None):
         return None
 
     before = [track(entry["track"]) for entry in history]
+    # What the player answered, for the log: it explains a window that shows older music than what plays.
+    heard = "nothing" if not current else (
+        f"{current.get('currently_playing_type')}, {'playing' if current.get('is_playing') else 'paused'}, "
+        f"{'with' if current.get('item') else 'without'} a track")
     if current and current.get("item") and current.get("currently_playing_type") == "track":
         now = datetime.now(timezone.utc) + timedelta(hours=UTC_OFFSET)
         music = dict(track(current["item"]), state="playing" if current.get("is_playing") else "paused",
@@ -493,7 +497,8 @@ def listening(client, secret, refresh, budget=90, sign_in=None):
         played = datetime.fromisoformat(history[0]["played_at"].replace("Z", "+00:00")) + timedelta(hours=UTC_OFFSET)
         music = dict(before.pop(0), state="last", when=f"{played:%b} {played.day}, {played:%H:%M}")
     else:
-        return {"state": "silent"}
+        return {"state": "silent", "heard": heard}
+    music["heard"] = heard
 
     # The tracks before this one, each named once.
     seen, earlier = {(music["title"], music["artist"])}, []
