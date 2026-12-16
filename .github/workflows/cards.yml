@@ -21,18 +21,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Pillow is only for the album cover on the Spotify card.
       - name: Build the cards
-        run: |
-          python3 -m venv .venv
-          .venv/bin/pip install -q pillow || echo "::warning::Pillow did not install, the Spotify card goes without a cover"
-          .venv/bin/python build.py dist
+        run: python3 build.py dist
         env:
           GITHUB_TOKEN: ${{ github.token }}
           STATS_TOKEN: ${{ secrets.STATS_TOKEN }}
-          SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
-          SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
-          SPOTIFY_REFRESH_TOKEN: ${{ secrets.SPOTIFY_REFRESH_TOKEN }}
 
       - name: Publish them to the output branch
         working-directory: dist

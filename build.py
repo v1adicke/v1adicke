@@ -6,11 +6,10 @@ Usage: GITHUB_TOKEN=... python3 build.py [out_dir]
 GITHUB_TOKEN sees public repositories only. Set STATS_TOKEN to a personal token
 that can read your private repositories to count those too: only totals are drawn.
 
-With SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET and SPOTIFY_REFRESH_TOKEN set (tools/spotify-connect.sh
-gets them) the Spotify card shows what is playing. "python3 build.py out_dir spotify" builds only
-that card.
+The Spotify card is not built here. api/spotify.py draws it on Vercel each time the profile is
+opened, with listening() and spotify_window() from this file.
 
-Standard library only. If Pillow is installed, the album cover is drawn too.
+Standard library only. If Pillow is installed, the Spotify card gets its album cover.
 """
 
 import base64
@@ -1291,19 +1290,6 @@ def main():
     out = Path(sys.argv[1] if len(sys.argv) > 1 else "dist")
     out.mkdir(parents=True, exist_ok=True)
 
-    keys = [os.environ.get(name) for name in ("SPOTIFY_CLIENT_ID", "SPOTIFY_CLIENT_SECRET", "SPOTIFY_REFRESH_TOKEN")]
-    music = listening(*keys) if all(keys) else {"state": "offline"}
-    if music and music["state"] == "busy":
-        music = None
-    if sys.argv[2:] == ["spotify"]:
-        if music is None:
-            print("Spotify did not answer, the card stays as it was")
-            return
-        for theme in THEMES:
-            (out / f"spotify-{theme}.svg").write_text(spotify_window(theme, music), encoding="utf-8")
-        print(f"Wrote the Spotify card to {out}/: {music['state']}")
-        return
-
     personal = os.environ.get("STATS_TOKEN")
     token = personal or os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
     if not token:
@@ -1327,7 +1313,6 @@ def main():
         }
         for index, (label, picture) in enumerate(DESKTOP):
             cards[f"icon-{label.lower()}"] = icon(theme, label, picture, index)
-        cards["spotify"] = spotify_window(theme, music or {"state": "offline"})
         for name, content in cards.items():
             (out / f"{name}-{theme}.svg").write_text(content, encoding="utf-8")
     print(f"Wrote the cards to {out}/ from {len(commits)} commits")
