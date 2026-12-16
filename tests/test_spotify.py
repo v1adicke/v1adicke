@@ -165,7 +165,7 @@ class Card(unittest.TestCase):
     def test_headers_and_themes(self):
         answer, body = self.get()
         self.assertEqual(answer.getheader("Cache-Control"), "public, max-age=0, must-revalidate")
-        self.assertEqual(answer.getheader("Vercel-CDN-Cache-Control"), "public, s-maxage=30")
+        self.assertEqual(answer.getheader("Vercel-CDN-Cache-Control"), "public, s-maxage=5")
         head, nothing = self.get(method="HEAD")
         self.assertEqual((head.status, nothing, head.getheader("Content-Length")), (200, "", str(len(body.encode()))))
         light = self.get("/api/spotify?theme=light")[1]
@@ -189,10 +189,10 @@ class Card(unittest.TestCase):
     def test_a_token_is_used_for_as_long_as_spotify_gives_it(self):
         self.spotify.life = 100  # less the minute kept in hand, 40 seconds of use
         self.get()
-        self.later(card.FRESH + 1)
+        self.later(21)
         self.get()
         self.assertEqual(self.spotify.count("api/token"), 1)
-        self.later(card.FRESH + 1)
+        self.later(21)
         self.get()
         self.assertEqual(self.spotify.count("api/token"), 2)
 

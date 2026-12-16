@@ -1,7 +1,8 @@
 """Draws the Spotify window at the moment somebody asks for it. Vercel serves this file as /api/spotify.
 
 The drawing is build.py's, so the window looks like the other cards. Spotify is asked at most once
-in 20 seconds and Vercel keeps an answer for 30, so a busy profile does not wear Spotify out.
+in 5 seconds and Vercel keeps an answer for 5, so a new track shows within about 10 seconds and a
+busy profile still does not wear Spotify out.
 
 The keys come from SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET and SPOTIFY_REFRESH_TOKEN, which
 tools/spotify-connect.sh saves to Vercel. Without them the window says that Spotify is not connected.
@@ -21,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import build  # noqa: E402
 
 KEYS = ("SPOTIFY_CLIENT_ID", "SPOTIFY_CLIENT_SECRET", "SPOTIFY_REFRESH_TOKEN")
-FRESH = 20    # seconds one answer from Spotify is good for
+FRESH = 5     # seconds one answer from Spotify is good for
 SPARE = 300   # seconds the last good answer stands in while Spotify does not answer
 BUDGET = 3.5  # seconds Spotify gets for all its answers together
 LIMIT = 4     # seconds a visitor waits for Spotify at the most
@@ -110,7 +111,7 @@ class handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         # GitHub's image proxy and browsers ask again every time. Vercel keeps the answer for a while.
         self.send_header("Cache-Control", "public, max-age=0, must-revalidate")
-        self.send_header("Vercel-CDN-Cache-Control", f"public, s-maxage={30 if live else 10}")
+        self.send_header("Vercel-CDN-Cache-Control", f"public, s-maxage={5 if live else 10}")
         self.end_headers()
         if self.command == "GET":
             self.wfile.write(body)
