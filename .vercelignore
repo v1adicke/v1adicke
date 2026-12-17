@@ -1,7 +1,0 @@
-.github
-tools
-tests
-dist
-README.md
-__pycache__
-.env*
